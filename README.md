@@ -39,7 +39,10 @@ alone (`SimpleCache.touchSpan`). `rejoin` reads that table too and records the l
 time it holds for the item's pieces (`last_touch_recorded_ms`) and which table it came
 from (`touch_from`). The table is the one the cache's `<uid>.uid` file names; when no
 `.uid` file was found, it is a table in the same app's `exoplayer_internal.db` whose
-rows name the cache's piece files exactly.
+rows name the cache's piece files exactly. Where an extraction holds several copies of
+that database (another user, a mirror or a snapshot), the copy in the cache's own
+package folder is used; otherwise the copies must agree, or no time is given. Only
+the pieces a join actually used count.
 
 ## In a window
 

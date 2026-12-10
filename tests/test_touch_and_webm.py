@@ -14,7 +14,7 @@ import struct
 from pathlib import Path
 
 import exoprobe
-from test_rejoin import APP, FIX, TS, VIDEO, _one, _v3, _write
+from test_rejoin import APP, FIX, TS, VIDEO, _dash_items, _exi, _one, _v3, _write
 
 KEY = "https://media.example.net/clip.mp4"
 DBDIR = "data/data/com.example.player/databases"
@@ -125,3 +125,77 @@ def test_webm_layout_finds_a_cluster_and_is_not_fooled_by_the_seek_head(tmp_path
     assert got == {"init.webm": {"cluster": False}, "whole.webm": {"cluster": True},
                    "live.webm": {"cluster": True}, "header_only.webm": {"cluster": False},
                    "mp4.webm": None, "empty.webm": None}
+
+
+def test_a_copy_in_the_caches_own_package_folder_wins_over_a_differing_copy(tmp_path):
+    src = _split_item(tmp_path, {f"{APP}/3f2a.uid": b""})
+    names = _names(src)
+    _touch_db(src, DBDIR, "3f2a", {names[2]: LATER})
+    # another view of the same app's storage, holding an older state of the table
+    _touch_db(src, "data/user/10/com.example.player/databases", "3f2a", {names[2]: TS + 1})
+    c = _one(exoprobe.find_caches(src))
+    assert c.touch_dbs == [f"{DBDIR}/{exoprobe.DB_NAME}"]
+    (r,) = exoprobe.rejoin(c, tmp_path / "out")
+    assert r["last_touch_recorded_ms"] == LATER
+
+
+def test_differing_copies_outside_the_caches_folder_give_no_time(tmp_path):
+    cache = "data/media/0/Android/data/com.example.player/cache/exo"
+    data = b"".join((FIX / n).read_bytes() for n in VIDEO)
+    files = {f"{cache}/1/1.0.{TS}.v3.exo": data, f"{cache}/3f2a.uid": b"",
+             f"{cache}/{exoprobe.INDEX_NAME}": _exi({1: (KEY, len(data))})}
+    src = _write(tmp_path / "ev", files)
+    name = f"1.0.{TS}.v3.exo"
+    _touch_db(src, DBDIR, "3f2a", {name: LATER})
+    _touch_db(src, "data/user/10/com.example.player/databases", "3f2a", {name: TS + 1})
+    c = _one(exoprobe.find_caches(src))
+    assert c.touch_from is None and c.touch_dbs == []
+    (r,) = exoprobe.rejoin(c, tmp_path / "out")
+    assert r["last_touch_recorded_ms"] is None
+
+
+def test_a_stream_takes_its_recorded_touch_from_the_pieces_it_joined_only(tmp_path):
+    files = _v3(_dash_items())
+    real = next(n for n in files if n.endswith(".v3.exo") and n.split("/")[-1].startswith("2.0."))
+    older = real.rsplit("/", 1)[0] + f"/2.0.{TS + 1}.v3.exo"     # skipped: same position, older name
+    files[older] = files[real]
+    files[f"{APP}/3f2a.uid"] = b""
+    src = _write(tmp_path / "ev", files)
+    _touch_db(src, DBDIR, "3f2a", {real.rsplit("/", 1)[1]: LATER, older.rsplit("/", 1)[1]: LATER + 999})
+    recs = exoprobe.rejoin(_one(exoprobe.find_caches(src)), tmp_path / "out")
+    video = next(r for r in recs if r.get("stream") and r["kind"] == "video")
+    assert video["file"].endswith(".mp4")
+    assert video["last_touch_recorded_ms"] == LATER
+
+
+def test_another_apps_table_with_the_same_uid_does_not_block_the_time(tmp_path):
+    cache = "data/media/0/Android/data/com.example.player/cache/exo"
+    data = b"".join((FIX / n).read_bytes() for n in VIDEO)
+    src = _write(tmp_path / "ev", {f"{cache}/1/1.0.{TS}.v3.exo": data, f"{cache}/3f2a.uid": b"",
+                                   f"{cache}/{exoprobe.INDEX_NAME}": _exi({1: (KEY, len(data))})})
+    name = f"1.0.{TS}.v3.exo"
+    _touch_db(src, DBDIR, "3f2a", {name: LATER})
+    _touch_db(src, "data/data/com.other.app/databases", "3f2a", {name: TS + 1})
+    (r,) = exoprobe.rejoin(_one(exoprobe.find_caches(src)), tmp_path / "out")
+    assert r["last_touch_recorded_ms"] == LATER
+
+
+def test_a_copy_that_names_none_of_the_pieces_is_not_credited(tmp_path):
+    src = _split_item(tmp_path)
+    names = _names(src)
+    _touch_db(src, DBDIR, "aa", {names[2]: LATER})
+    # table bb names a piece only in another user's copy; the cache's own copy of
+    # bb names none, so bb gives nothing and is not listed
+    _touch_db(src, DBDIR, "bb", {"other.0.1.v3.exo": TS})
+    _touch_db(src, "data/user/10/com.example.player/databases", "bb", {names[0]: TS + 1})
+    c = _one(exoprobe.find_caches(src))
+    assert "aa" in c.touch_from and "bb" not in c.touch_from
+    assert c.touch_dbs == [f"{DBDIR}/{exoprobe.DB_NAME}"]
+
+
+def test_a_database_outside_any_app_folder_still_gives_the_time(tmp_path):
+    src = _split_item(tmp_path, {f"{APP}/3f2a.uid": b""})
+    names = _names(src)
+    _touch_db(src, "loose/copies", "3f2a", {names[2]: LATER})
+    (r,) = exoprobe.rejoin(_one(exoprobe.find_caches(src)), tmp_path / "out")
+    assert r["last_touch_recorded_ms"] == LATER
