@@ -191,3 +191,11 @@ def test_a_copy_that_names_none_of_the_pieces_is_not_credited(tmp_path):
     c = _one(exoprobe.find_caches(src))
     assert "aa" in c.touch_from and "bb" not in c.touch_from
     assert c.touch_dbs == [f"{DBDIR}/{exoprobe.DB_NAME}"]
+
+
+def test_a_database_outside_any_app_folder_still_gives_the_time(tmp_path):
+    src = _split_item(tmp_path, {f"{APP}/3f2a.uid": b""})
+    names = _names(src)
+    _touch_db(src, "loose/copies", "3f2a", {names[2]: LATER})
+    (r,) = exoprobe.rejoin(_one(exoprobe.find_caches(src)), tmp_path / "out")
+    assert r["last_touch_recorded_ms"] == LATER

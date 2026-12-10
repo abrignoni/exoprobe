@@ -1368,8 +1368,12 @@ def _pick_table(c: Cache, uid: str, dbs: list):
     agree (copies from another app are not compared), so that a snapshot or another
     user's copy cannot supply a time."""
     app = app_folder(c.root)
-    cands = [(logical, touch[uid]) for logical, touch in dbs
-             if uid in touch and (not app or app_folder(logical) == app)]
+    cands = [(logical, touch[uid]) for logical, touch in dbs if uid in touch]
+    if app:
+        # the cache's own app first; a database whose path names no app is used
+        # only when no copy from that app holds the table
+        mine = [x for x in cands if app_folder(x[0]) == app]
+        cands = mine or [x for x in cands if not app_folder(x[0])]
     own = _package_dir(c.root)
     same = [x for x in cands if own and _package_dir(x[0]) == own]
     pool = same or cands
