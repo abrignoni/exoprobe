@@ -166,3 +166,28 @@ def test_a_stream_takes_its_recorded_touch_from_the_pieces_it_joined_only(tmp_pa
     video = next(r for r in recs if r.get("stream") and r["kind"] == "video")
     assert video["file"].endswith(".mp4")
     assert video["last_touch_recorded_ms"] == LATER
+
+
+def test_another_apps_table_with_the_same_uid_does_not_block_the_time(tmp_path):
+    cache = "data/media/0/Android/data/com.example.player/cache/exo"
+    data = b"".join((FIX / n).read_bytes() for n in VIDEO)
+    src = _write(tmp_path / "ev", {f"{cache}/1/1.0.{TS}.v3.exo": data, f"{cache}/3f2a.uid": b"",
+                                   f"{cache}/{exoprobe.INDEX_NAME}": _exi({1: (KEY, len(data))})})
+    name = f"1.0.{TS}.v3.exo"
+    _touch_db(src, DBDIR, "3f2a", {name: LATER})
+    _touch_db(src, "data/data/com.other.app/databases", "3f2a", {name: TS + 1})
+    (r,) = exoprobe.rejoin(_one(exoprobe.find_caches(src)), tmp_path / "out")
+    assert r["last_touch_recorded_ms"] == LATER
+
+
+def test_a_copy_that_names_none_of_the_pieces_is_not_credited(tmp_path):
+    src = _split_item(tmp_path)
+    names = _names(src)
+    _touch_db(src, DBDIR, "aa", {names[2]: LATER})
+    # table bb names a piece only in another user's copy; the cache's own copy of
+    # bb names none, so bb gives nothing and is not listed
+    _touch_db(src, DBDIR, "bb", {"other.0.1.v3.exo": TS})
+    _touch_db(src, "data/user/10/com.example.player/databases", "bb", {names[0]: TS + 1})
+    c = _one(exoprobe.find_caches(src))
+    assert "aa" in c.touch_from and "bb" not in c.touch_from
+    assert c.touch_dbs == [f"{DBDIR}/{exoprobe.DB_NAME}"]

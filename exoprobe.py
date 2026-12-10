@@ -1365,8 +1365,11 @@ def _pick_table(c: Cache, uid: str, dbs: list):
     """``(database path, rows)`` of the ``uid`` touch table to use for ``c`` among
     ``dbs`` (``(logical path, {uid: rows})``), or None. A database in the same
     package folder as the cache wins. Otherwise every copy holding the table has to
-    agree, so that a snapshot or another user's copy cannot supply a time."""
-    cands = [(logical, touch[uid]) for logical, touch in dbs if uid in touch]
+    agree (copies from another app are not compared), so that a snapshot or another
+    user's copy cannot supply a time."""
+    app = app_folder(c.root)
+    cands = [(logical, touch[uid]) for logical, touch in dbs
+             if uid in touch and (not app or app_folder(logical) == app)]
     own = _package_dir(c.root)
     same = [x for x in cands if own and _package_dir(x[0]) == own]
     pool = same or cands
@@ -1400,12 +1403,14 @@ def _resolve_touches(c: Cache, touch_dbs: list) -> tuple[str | None, dict, list]
         picked = _pick_table(c, uid, same_app)
         if not picked:
             continue
+        rows = {name: ts for name, ts in picked[1].items() if name in names}
+        if not rows:
+            continue                        # this copy names none of the pieces
         used_uids.append(uid)
         if picked[0] not in used_dbs:
             used_dbs.append(picked[0])
-        for name, ts in picked[1].items():
-            if name in names:
-                merged[name] = max(ts, merged.get(name, ts))
+        for name, ts in rows.items():
+            merged[name] = max(ts, merged.get(name, ts))
     if not merged:
         return None, {}, []
     tables = ", ".join(FILE_TABLE_PREFIX + uid for uid in used_uids)
