@@ -35,7 +35,11 @@ length the index recorded, whether the join is complete, and the last-touched ti
 from the piece names. That time is when the piece was written, or later read again
 when the app's evictor asks ExoPlayer to track reads; a cache that also keeps an
 `ExoPlayerCacheFileMetadata` table records later reads there and leaves the name
-alone (`SimpleCache.touchSpan`).
+alone (`SimpleCache.touchSpan`). `rejoin` reads that table too and records the latest
+time it holds for the item's pieces (`last_touch_recorded_ms`) and which table it came
+from (`touch_from`). The table is the one the cache's `<uid>.uid` file names; when no
+`.uid` file was found, it is a table in the same app's `exoplayer_internal.db` whose
+rows name the cache's piece files exactly.
 
 ## In a window
 
@@ -101,6 +105,10 @@ The layout is taken from androidx/media 1.11.1
 - **`mp4_layout` tells what kind of MP4 a joined item is** from its box headers: a
   movie header on its own (a DASH initialization segment cached alone, which holds no
   samples and cannot play), fragments, or a file that stops inside its last box.
+- **`webm_layout` tells whether a WebM file holds a `Cluster`**, the element that
+  carries its frames, by walking the element headers under the Segment. A WebM header
+  cached on its own (the Segment's description, with no Cluster) cannot play. A byte
+  search is not used: a header's SeekHead stores the Cluster element's ID as data.
 
 ## Putting video and audio together
 
