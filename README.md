@@ -154,8 +154,9 @@ item indexed in `exoplayer_internal.db`) and on the mux fixtures, and requires i
 write the same bytes as `python exoprobe.py` for `scan`, `rejoin` and `mux` before it is
 packaged with `SHA256SUMS.txt` and a README. The window re-enters itself with `--cli`
 to run the tool; the workflow runs the same comparison through that call and checks the
-window starts and stays up. The executables are not code signed; the
-README inside each archive says what Windows SmartScreen and macOS Gatekeeper will ask.
+window starts and stays up. The Windows executables are code signed as Alexis Brignoni
+(earlier releases are not), and each one is run again after signing. The macOS and Linux
+executables are not signed; the README inside each archive says what Gatekeeper will ask.
 
 ## Licence
 

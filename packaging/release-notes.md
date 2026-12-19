@@ -10,6 +10,6 @@ Each archive holds the command line tool, the window (`exoprobe_gui`), `README.t
 
 The window runs the command line tool by re-entering itself with `--cli`; that call went through the same comparison against `python exoprobe.py`, and the window was started and checked to stay up, and to rejoin a test cache with its logo and icon loaded.
 
-None of the executables is code signed: Windows SmartScreen and macOS Gatekeeper will each ask once, and the README inside says what to do. Unzip to a local folder rather than running from a network share.
+The Windows executables are code signed as Alexis Brignoni, and each was run again after signing on its own architecture. The macOS and Linux executables are not signed: macOS Gatekeeper will ask once, and the README inside says what to do. Unzip to a local folder rather than running from a network share.
 
 `exoprobe.py` needs nothing built: `python3 exoprobe.py` works on macOS, Linux and Windows with Python 3.10 or later and the standard library alone. See the README for what it reads.

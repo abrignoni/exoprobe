@@ -27,9 +27,10 @@ It reads the evidence read-only and writes only into the output folder you
 give it (and a temporary copy of any index database it reads). It installs
 nothing and needs no administrator rights. It is built from exoprobe.py in
 https://github.com/abrignoni/exoprobe by the repository's own GitHub Actions
-workflow, and is not code signed:
+workflow. On Windows it is code signed as Alexis Brignoni; on macOS and
+Linux it is not signed:
 
-  Windows   SmartScreen may ask once before running it. Unzip to a local
+  Windows   SmartScreen may still ask once before running it. Unzip to a local
             folder rather than running from a network share.
   macOS     Gatekeeper will refuse a downloaded, unsigned program on first
             run. Right-click (Control-click) exoprobe in Finder and choose
